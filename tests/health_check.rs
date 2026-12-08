@@ -1,10 +1,12 @@
+use std::net::TcpListener;
+
 #[tokio::test]
 async fn health_check_works() {
-    spawn_app().await;
+    let address = spawn_app();
     let client = reqwest::Client::new();
 
     let response = client
-        .get("http://127.0.0.1:8000/health_check")
+        .get(&format!("{}/health_check", &address))
         .send()
         .await
         .expect("Failed");
@@ -13,7 +15,10 @@ async fn health_check_works() {
     assert_eq!(Some(0), response.content_length());
 }
 
-async fn spawn_app() {
-    let server = rzero::run().await.expect("Failed to ");
+fn spawn_app() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("failed...");
+    let port = listener.local_addr().unwrap().port();
+    let server = rzero::run(listener).expect("failed to bind the address");
     let _ = tokio::spawn(server);
+    format!("http://127.0.0.1.{}", port)
 }
