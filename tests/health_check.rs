@@ -15,10 +15,10 @@ async fn health_check_works() {
     assert_eq!(Some(0), response.content_length());
 }
 
-fn spawn_app() {
+fn spawn_app() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("failed...");
     let port = listener.local_addr().unwrap().port();
     let server = rzero::run(listener).expect("failed to bind the address");
     let _ = tokio::spawn(server);
-    format!("http://127.0.0.1.{}", port)
+    format!("http://127.0.0.1:{}", port)
 }
