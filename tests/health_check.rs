@@ -22,7 +22,7 @@ async fn subscribe_returns_a_200_for_valid_form_data() {
 
     let body = "name=le%20guin&email=ursula_le_guin%40gmail.com";
     let response = client
-        .post(&format!("{}/subscriptions", &address))
+        .post(&format!("{}/subscribe", &address))
         .header("Content-type", "application/x-www-form-urlencoded")
         .body(body)
         .send()
@@ -42,7 +42,7 @@ async fn subscribe_returns_a_400_for_invalid_form_data() {
     ];
     for (invalid_body, error_message) in test_case {
         let response = client
-            .post(&format!("{}/subscriptions", &address))
+            .post(&format!("{}/subscribe", &address))
             .header("Content-type", "application/x-www-form-urlencoded")
             .body(invalid_body)
             .send()
