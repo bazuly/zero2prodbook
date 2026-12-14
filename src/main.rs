@@ -1,9 +1,12 @@
 use std::net::TcpListener;
 
-use rzero::run;
+use rzero::{configuration::get_configuration, run};
 
 #[tokio::main]
 async fn main() -> Result<(), std::io::Error> {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("failed");
+    let config = get_configuration().expect("Failed to read config.");
+    let address = format!("127.0.0.1:{}", config.application_port);
+
+    let listener = TcpListener::bind(address)?;
     run(listener)?.await
 }
