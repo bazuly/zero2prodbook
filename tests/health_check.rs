@@ -1,3 +1,5 @@
+use rzero::configuration::get_configuration;
+use sqlx::{Connection, PgConnection};
 use std::net::TcpListener;
 
 #[tokio::test]
@@ -20,6 +22,12 @@ async fn subscribe_returns_a_200_for_valid_form_data() {
     let address = spawn_app();
     let client = reqwest::Client::new();
 
+    let config = get_configuration().expect("failed to get config");
+    let connection_string = config.database.connection_string();
+    let mut connection = PgConnection::connect(&connection_string)
+        .await
+        .expect("failed to connect to psql");
+
     let body = "name=le%20guin&email=ursula_le_guin%40gmail.com";
     let response = client
         .post(&format!("{}/subscribe", &address))
@@ -28,7 +36,15 @@ async fn subscribe_returns_a_200_for_valid_form_data() {
         .send()
         .await
         .expect("Failed ....");
+
     assert_eq!(200, response.status().as_u16());
+
+    let saved = sqlx::query!("SELECT email, name FROM subscriptions")
+        .fetch_one(&mut connection)
+        .await
+        .expect("Failed to fetch saved subs.");
+
+    assert_eq!(saved.email, "ursula_le_guin@gmail.com");
 }
 
 #[tokio::test]
@@ -56,7 +72,7 @@ async fn subscribe_returns_a_400_for_invalid_form_data() {
 fn spawn_app() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("failed...");
     let port = listener.local_addr().unwrap().port();
-    let server = rzero::run(listener).expect("failed to bind the address");
+    let server = rzero::startup::run(listener).expect("failed to bind the address");
     let _ = tokio::spawn(server);
     format!("http://127.0.0.1:{}", port)
 }
