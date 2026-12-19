@@ -1,14 +1,14 @@
 use rzero::configuration::get_configuration;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool};
 use std::net::TcpListener;
 
 #[tokio::test]
 async fn health_check_works() {
-    let address = spawn_app();
+    let app = spawn_app().await;
     let client = reqwest::Client::new();
 
     let response = client
-        .get(&format!("{}/health_check", &address))
+        .get(&format!("{}/health_check", &app.address))
         .send()
         .await
         .expect("Failed");
@@ -19,7 +19,7 @@ async fn health_check_works() {
 
 #[tokio::test]
 async fn subscribe_returns_a_200_for_valid_form_data() {
-    let address = spawn_app();
+    let app = spawn_app().await;
     let client = reqwest::Client::new();
 
     let config = get_configuration().expect("failed to get config");
@@ -30,7 +30,7 @@ async fn subscribe_returns_a_200_for_valid_form_data() {
 
     let body = "name=le%20guin&email=ursula_le_guin%40gmail.com";
     let response = client
-        .post(&format!("{}/subscribe", &address))
+        .post(&format!("{}/subscribe", &app.address))
         .header("Content-type", "application/x-www-form-urlencoded")
         .body(body)
         .send()
@@ -49,7 +49,7 @@ async fn subscribe_returns_a_200_for_valid_form_data() {
 
 #[tokio::test]
 async fn subscribe_returns_a_400_for_invalid_form_data() {
-    let address = spawn_app();
+    let app = spawn_app().await;
     let client = reqwest::Client::new();
     let test_case = vec![
         ("name=le%20guin", "missing the email"),
@@ -58,7 +58,7 @@ async fn subscribe_returns_a_400_for_invalid_form_data() {
     ];
     for (invalid_body, error_message) in test_case {
         let response = client
-            .post(&format!("{}/subscribe", &address))
+            .post(&format!("{}/subscribe", &app.address))
             .header("Content-type", "application/x-www-form-urlencoded")
             .body(invalid_body)
             .send()
@@ -69,10 +69,26 @@ async fn subscribe_returns_a_400_for_invalid_form_data() {
     }
 }
 
-fn spawn_app() -> String {
+pub struct TestApp {
+    pub address: String,
+    pub db_pool: PgPool,
+}
+
+async fn spawn_app() -> TestApp {
     let listener = TcpListener::bind("127.0.0.1:0").expect("failed...");
     let port = listener.local_addr().unwrap().port();
-    let server = rzero::startup::run(listener).expect("failed to bind the address");
+    let address = format!("http://127.0.0.1:{}", port);
+
+    let config = get_configuration().expect("failed to get config");
+    let connection_pool = PgPool::connect(&config.database.connection_string())
+        .await
+        .expect("failed to coonect to db");
+
+    let server =
+        rzero::startup::run(listener, connection_pool.clone()).expect("failed to bind the address");
     let _ = tokio::spawn(server);
-    format!("http://127.0.0.1:{}", port)
+    TestApp {
+        address: address,
+        db_pool: connection_pool,
+    }
 }

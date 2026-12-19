@@ -2,7 +2,7 @@ use std::net::TcpListener;
 
 use rzero::configuration::get_configuration;
 use rzero::startup::run;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::PgPool;
 
 #[tokio::main]
 async fn main() -> Result<(), std::io::Error> {
@@ -12,5 +12,5 @@ async fn main() -> Result<(), std::io::Error> {
         .await
         .expect("faile to connect to DB");
     let listener = TcpListener::bind(address)?;
-    run(listener, connection)?.await
+    run(listener, connection_pool)?.await
 }
