@@ -1,6 +1,7 @@
-use rzero::configuration::get_configuration;
-use sqlx::{Connection, PgConnection, PgPool};
+use rzero::configuration::{DatabaseSettings, get_configuration};
+use sqlx::{Connection, Executor, PgConnection, PgPool};
 use std::net::TcpListener;
+use uuid::Uuid;
 
 #[tokio::test]
 async fn health_check_works() {
@@ -79,10 +80,9 @@ async fn spawn_app() -> TestApp {
     let port = listener.local_addr().unwrap().port();
     let address = format!("http://127.0.0.1:{}", port);
 
-    let config = get_configuration().expect("failed to get config");
-    let connection_pool = PgPool::connect(&config.database.connection_string())
-        .await
-        .expect("failed to coonect to db");
+    let mut config = get_configuration().expect("failed to get config");
+    config.database.database_name = Uuid::new_v4().to_string();
+    let connection_pool = configure_database(&config.database).await;
 
     let server =
         rzero::startup::run(listener, connection_pool.clone()).expect("failed to bind the address");
@@ -91,4 +91,33 @@ async fn spawn_app() -> TestApp {
         address: address,
         db_pool: connection_pool,
     }
+}
+
+pub async fn configure_database(config: &DatabaseSettings) -> PgPool {
+    let maintenance_settings = DatabaseSettings {
+        database_name: "postgres".to_string(),
+        username: "postgres".to_string(),
+        password: "password".to_string(),
+        ..config.clone()
+    };
+
+    let mut connection = PgConnection::connect(&maintenance_settings.connection_string())
+        .await
+        .expect("Failed to connect database");
+
+    connection
+        .execute(format!(r#"CREATE DATABASE "{}";"#, config.database_name).as_str())
+        .await
+        .expect("Failed to create database");
+
+    let connection_pool = PgPool::connect(&config.connection_string())
+        .await
+        .expect("Failed to connect to psql");
+
+    sqlx::migrate!("./migrations")
+        .run(&connection_pool)
+        .await
+        .expect("Failed to migrate the database");
+
+    connection_pool
 }
