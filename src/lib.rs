@@ -2,8 +2,7 @@ pub mod configuration;
 pub mod routes;
 pub mod startup;
 
-use actix_web::{App, HttpResponse, HttpServer, dev::Server, web};
-use std::net::TcpListener;
+use actix_web::HttpResponse;
 
 async fn health_check() -> HttpResponse {
     HttpResponse::Ok().finish()
