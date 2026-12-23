@@ -20,6 +20,7 @@ log = "0.4.35"
 reqwest = "0.13.5"
 serde = { version = "1.0.230", features = ["derive"] }
 tokio = { version = "1.54.1", features = ["full"] }
+tracing = "0.1.45"
 uuid = { version = "1.29.3", features = ["v4"] }
 
 [dependencies.sqlx]
